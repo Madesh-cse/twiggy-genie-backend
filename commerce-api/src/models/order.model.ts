@@ -1,3 +1,4 @@
+
 import { Schema, model, Types } from "mongoose";
 
 export type OrderStatus =| "PLACED"| "ACCEPTED"| "PREPARING"| "OUT_FOR_DELIVERY"| "DELIVERED"| "CANCELLED";
@@ -7,25 +8,33 @@ interface IOrderItem {
   name: string;
   price: number;
   quantity: number;
+  imageUrl?: string;
 }
 
-interface IStatusHistory {
-  status: OrderStatus;
-  changedAt: Date;
-  note?: string;
+interface IOrderPricing {
+  subtotal: number;
+  deliveryFee: number;
+  tax: number;
+  total: number;
+}
+
+interface IDeliveryAddress {
+  address: string;
+  city: string;
 }
 
 interface IOrder {
-  orderNumber: string;
   user: Types.ObjectId;
   restaurant: Types.ObjectId;
   items: IOrderItem[];
-  subtotal: number;
-  deliveryFee: number;
-  totalAmount: number;
-  deliveryAddress: string;
+  pricing: IOrderPricing;
+  deliveryAddress: IDeliveryAddress;
   status: OrderStatus;
-  statusHistory: IStatusHistory[];
+  statusUpdatedAt: Date;
+  estimatedDeliveryMinutes: number;
+  cancellationReason?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const orderItemSchema = new Schema<IOrderItem>(
@@ -38,6 +47,7 @@ const orderItemSchema = new Schema<IOrderItem>(
     name: {
       type: String,
       required: true,
+      trim: true,
     },
     price: {
       type: Number,
@@ -48,87 +58,86 @@ const orderItemSchema = new Schema<IOrderItem>(
       type: Number,
       required: true,
       min: 1,
+      max: 20,
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
     },
   },
   { _id: false }
 );
 
-const statusHistorySchema = new Schema<IStatusHistory>(
+const pricingSchema = new Schema<IOrderPricing>(
   {
-    status: {
-      type: String,
-      enum: [
-        "PLACED",
-        "ACCEPTED",
-        "PREPARING",
-        "OUT_FOR_DELIVERY",
-        "DELIVERED",
-        "CANCELLED",
-      ],
+    subtotal: {
+      type: Number,
       required: true,
+      min: 0,
     },
-    changedAt: {
-      type: Date,
-      default: Date.now,
+    deliveryFee: {
+      type: Number,
+      required: true,
+      min: 0,
     },
-    note: String,
+    tax: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    total: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false }
+);
+
+const deliveryAddressSchema = new Schema<IDeliveryAddress>(
+  {
+    address: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    city: {
+      type: String,
+      required: true,
+      trim: true,
+    },
   },
   { _id: false }
 );
 
 const orderSchema = new Schema<IOrder>(
   {
-    orderNumber: {
-      type: String,
-      required: true,
-      unique: true,
-    },
-
     user: {
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
-
     restaurant: {
       type: Schema.Types.ObjectId,
       ref: "Restaurant",
       required: true,
     },
-
     items: {
       type: [orderItemSchema],
       required: true,
       validate: {
         validator: (items: IOrderItem[]) => items.length > 0,
-        message: "An order must contain at least one item",
+        message: "An order must contain at least one item.",
       },
     },
-
-    subtotal: {
-      type: Number,
+    pricing: {
+      type: pricingSchema,
       required: true,
-      min: 0,
     },
-
-    deliveryFee: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
-    totalAmount: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
     deliveryAddress: {
-      type: String,
+      type: deliveryAddressSchema,
       required: true,
     },
-
     status: {
       type: String,
       enum: [
@@ -140,20 +149,30 @@ const orderSchema = new Schema<IOrder>(
         "CANCELLED",
       ],
       default: "PLACED",
+      required: true,
     },
-
-    statusHistory: {
-      type: [statusHistorySchema],
-      default: [],
+    statusUpdatedAt: {
+      type: Date,
+      default: Date.now,
+      required: true,
+    },
+    estimatedDeliveryMinutes: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
     },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ restaurant: 1, status: 1 });
+orderSchema.index({ status: 1, statusUpdatedAt: 1 });
 
 const Order = model<IOrder>("Order", orderSchema);
+
 export default Order;
