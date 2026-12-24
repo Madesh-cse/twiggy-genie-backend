@@ -8,6 +8,7 @@ import { CommerceApiClient } from "./services/commerce-api.service.js";
 import { registerRestaurantTools } from "./tools/restaurant.tools.js";
 import { registerMenuTools } from "./tools/menu.tools.js";
 import { registerCartTools } from "./tools/cart.tools.js";
+import { registerOrderTools } from "./tools/order.tools.js";
 
 const app = createMcpExpressApp();
 const PORT = Number(process.env.PORT) || 5001;
@@ -40,6 +41,7 @@ app.all("/mcp", authenticate, async (req, res) => {
   registerRestaurantTools(server, commerceClient);
   registerMenuTools(server, commerceClient);
   registerCartTools(server, commerceClient);
+  registerOrderTools(server,commerceClient)
 
   const transport = new NodeStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
