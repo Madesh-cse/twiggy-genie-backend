@@ -10,6 +10,7 @@ import restaurantRoutes from "./modules/restaurants/restaurant.routes";
 import menuRoutes from "./modules/menu/menu.routes";
 import cartRoutes from "./modules/cart/cart.routes";
 import orderRoutes from "./modules/order/order.routes"
+import recommendationRoutes from "./modules/recommendations/recommendation.routes";
 import authMiddleware from "./middleware/auth.middleware";
 
 const app = express();
@@ -38,6 +39,7 @@ app.use("/api/v1/restaurants", restaurantRoutes);
 app.use("/api/v1/restaurants", menuRoutes);
 app.use("/api/v1/cart", cartRoutes);
 app.use("/api/v1/orders", orderRoutes);
+app.use("/api/v1/recommendations", recommendationRoutes);
 
 
 app.use(notFoundMiddleware);

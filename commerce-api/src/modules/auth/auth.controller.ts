@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import {registerSchema,loginSchema,} from "./auth.schema";
-import {registerUser,loginUser,} from "./auth.service";
+import {registerSchema,loginSchema,updateProfileSchema} from "./auth.schema";
+import {registerUser,loginUser,updateUserProfile} from "./auth.service";
 import { sendSuccess } from "../../utils/api-response";
 import { getCurrentUser } from "./auth.service";
 import AppError from "../../utils/app-error";
@@ -26,4 +26,14 @@ export const getMeController = async (req: Request,res: Response): Promise<void>
   }
   const user = await getCurrentUser(req.user.id);
   sendSuccess(res,"User profile fetched successfully",user);
+};
+
+
+export const updateProfileController = async ( req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw new AppError("Authentication required", 401);
+  }
+  const input = updateProfileSchema.parse(req.body);
+  const user = await updateUserProfile(req.user.id, input);
+  sendSuccess(res,"Profile updated successfully",user);
 };

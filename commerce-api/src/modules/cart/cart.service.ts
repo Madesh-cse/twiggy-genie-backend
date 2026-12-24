@@ -184,7 +184,7 @@ export const addToCart = async (userId: string,input: AddToCartInput) => {
   }
   cart.subtotal = calculateSubtotal(cart.items);
   await cart.save();
-  return cart;
+  return getCart(userId);
 };
 
 // Retrieve the authenticated user's cart.
@@ -197,7 +197,7 @@ export const getCart = async (userId: string) => {
     })
     .populate({
       path: "items.dish",
-      select: "name vegType jainFriendly allergens price rating",
+      select: "name imageUrl vegType jainFriendly allergens price rating",
     })
     .lean();
 
@@ -251,7 +251,7 @@ export const updateCartItem = async (userId: string,dishId: string, quantity: nu
   item.name = dish.name;
   cart.subtotal = calculateSubtotal(cart.items);
   await cart.save();
-  return cart;
+  return getCart(userId);
 };
 
 // Remove one dish from the cart.
@@ -279,7 +279,7 @@ export const removeCartItem = async (userId: string,dishId: string) => {
     return emptyCartResponse;
   }
   await cart.save();
-  return cart;
+  return getCart(userId);
 };
 
 // Clear the authenticated user's entire cart.

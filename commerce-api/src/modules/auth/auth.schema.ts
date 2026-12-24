@@ -28,6 +28,18 @@ export const evalTokenSchema = z.object({
   }),
 });
 
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  profile: z.object({
+    diet: z.enum(dietOptions),
+    allergens: z.array(z.string().trim()).default([]),
+    city: z.string().trim().min(2).max(100),
+    address: z.string().trim().max(300).optional(),
+    budget: z.number().positive().max(100000),
+  }),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type EvalTokenInput = z.infer<typeof evalTokenSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

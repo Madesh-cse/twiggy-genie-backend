@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import User from "../../models/user.model";
 import AppError from "../../utils/app-error";
 import { env } from "../../config/env";
-import type {RegisterInput,LoginInput,} from "./auth.schema";
+import type {RegisterInput,LoginInput,UpdateProfileInput} from "./auth.schema";
 
 export const registerUser = async (input: RegisterInput) => {
   const existingUser = await User.findOne({email: input.email,});
@@ -64,6 +64,39 @@ export const getCurrentUser = async (userId: string) => {
   if (!user) {
     throw new AppError("User not found", 404);
   }
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    profile: user.profile,
+    createdAt: user.createdAt,
+  };
+};
+
+
+export const updateUserProfile = async (userId: string,input: UpdateProfileInput) => {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    {
+      $set: {
+        name: input.name,
+        "profile.diet": input.profile.diet,
+        "profile.allergens": input.profile.allergens,
+        "profile.city": input.profile.city,
+        "profile.address": input.profile.address ?? "",
+        "profile.budget": input.profile.budget,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
   return {
     id: user._id.toString(),
     name: user.name,
