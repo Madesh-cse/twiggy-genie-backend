@@ -1,0 +1,121 @@
+import { Annotation } from "@langchain/langgraph";
+import type { ResponseInputItem } from "openai/resources/responses/responses.js";
+
+export type ConversationLanguage =| "English"| "Hindi"| "Hinglish";
+
+export type ConversationMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type ToolExecution = {
+  toolName: string;
+  status: "running" | "completed" | "failed";
+  result?: string;
+};
+
+export type PendingConfirmation = {
+  confirmationId: string;
+  expiresAt: string;
+  standardApproved: boolean;
+  requiresHighValueApproval: boolean;
+  highValueApproved: boolean;
+};
+
+export type GenieStreamEvent =
+  | { type: "text_delta"; delta: string }
+  | { type: "tool_start"; toolName: string }
+  | { type: "tool_complete"; toolName: string }
+  | { type: "tool_error"; toolName: string };
+
+
+export type PendingToolCall = {
+  id: string;
+  name: string;
+  arguments: string;
+};
+
+export type ToolResult = {
+  callId: string;
+  output: string;
+};
+
+export const GenieState = Annotation.Root({
+  // Current request
+  userMessage: Annotation<string>(),
+  userId: Annotation<string>(),
+  authToken: Annotation<string>(),
+  conversationId: Annotation<string>(),
+
+  responseInput: Annotation<ResponseInputItem[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+  // Conversation context
+  history: Annotation<ConversationMessage[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+
+  language: Annotation<ConversationLanguage>({
+    reducer: (_, next) => next,
+    default: () => "English",
+  }),
+
+  // MCP execution
+  toolExecutions: Annotation<ToolExecution[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+  }),
+
+  pendingToolCalls: Annotation<PendingToolCall[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+ }),
+
+  toolResults: Annotation<ToolResult[]>({
+    reducer: (_, next) => next,
+    default: () => [],
+ }),
+
+
+  // Order confirmation
+  pendingConfirmation: Annotation<PendingConfirmation | null>({
+    reducer: (_, next) => next,
+    default: () => null,
+  }),
+
+  requiresApproval: Annotation<boolean>({
+    reducer: (_, next) => next,
+    default: () => false,
+  }),
+
+  // Agent execution
+  toolRound: Annotation<number>({
+    reducer: (_, next) => next,
+    default: () => 0,
+  }),
+
+  maxToolRounds: Annotation<number>({
+    reducer: (_, next) => next,
+    default: () => 5,
+  }),
+
+  // Final response
+  assistantResponse: Annotation<string>({
+    reducer: (_, next) => next,
+    default: () => "",
+  }),
+
+  error: Annotation<string | null>({
+    reducer: (_, next) => next,
+    default: () => null,
+  }),
+
+  isComplete: Annotation<boolean>({
+    reducer: (_, next) => next,
+    default: () => false,
+  }),
+});
+
+export type GenieGraphState = typeof GenieState.State;
