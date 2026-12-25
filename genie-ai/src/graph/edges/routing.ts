@@ -11,6 +11,17 @@ export const routeAfterAgent = (state: GenieGraphState,): GraphRoute => {
     return "tools";
   }
 
+  console.log("[GRAPH ROUTING]", {
+  node: "agent",
+  toolRound: state.toolRound,
+  maxToolRounds: state.maxToolRounds,
+  pendingToolCalls: state.pendingToolCalls.map(
+    (tool) => tool.name,
+  ),
+  isComplete: state.isComplete,
+  error: state.error,
+});
+
   return "end";
 };
 
@@ -23,6 +34,14 @@ export const routeAfterTools = ( state: GenieGraphState,): "agent" | "end" => {
   if (state.toolResults.length > 0) {
     return "agent";
   }
+
+  console.log("[GRAPH ROUTING]", {
+  node: "tools",
+  toolResults: state.toolResults.length,
+  pendingToolCalls: state.pendingToolCalls.length,
+  toolRound: state.toolRound,
+  isComplete: state.isComplete,
+});
 
   return "end";
 };

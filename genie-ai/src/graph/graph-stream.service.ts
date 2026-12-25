@@ -47,7 +47,7 @@ export async function streamGenieGraph(
   let finalState: GenieGraphState | undefined;
 
   const stream = await genieGraph.stream(initialState, {
-    recursionLimit: 12,
+    recursionLimit: 16,
     streamMode: ["custom", "values"],
   });
 
