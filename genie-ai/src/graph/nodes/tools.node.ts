@@ -10,6 +10,45 @@ interface PreviewOrderData {
   requiresAdditionalConfirmation: boolean;
 }
 
+
+interface PlacedOrderData {
+  orderId: string;
+  status: string;
+}
+
+const extractPlacedOrderData = ( output: string): PlacedOrderData | null => {
+  try {
+    const parsed: unknown = JSON.parse(output);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("data" in parsed)
+    ) {
+      return null;
+    }
+    const data = parsed.data;
+    if (typeof data !== "object" || data === null) {
+      return null;
+    }
+    const candidate = data as Record<string, unknown>;
+    const orderId = typeof candidate._id === "string"  ? candidate._id: typeof candidate.id === "string"
+      ? candidate.id
+      : null;
+
+    if ( !orderId || !/^[a-f\d]{24}$/i.test(orderId) || typeof candidate.status !== "string") {
+      return null;
+    }
+
+    return {
+      orderId,
+      status: candidate.status,
+    };
+  } catch {
+    return null;
+  }
+};
+
+
 const getToolOutput = (
   result: {
     content: Array<{ type: string; text?: string }>;
@@ -71,6 +110,7 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
   const executions = [...state.toolExecutions];
   const results: ToolResult[] = [];
   let pendingConfirmation = state.pendingConfirmation;
+  let placedOrder: PlacedOrderData | null = null;
 
   const emit = ( type: "tool_start" | "tool_complete" | "tool_error", toolName: string, message?: string,) => {
     config.writer?.({
@@ -225,11 +265,13 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
         }
 
         if (toolCall.name === "place_order") {
-          await clearPendingOrderConfirmation(
-            state.userId,
-            state.conversationId,
-          );
-
+          const order = extractPlacedOrderData(output);
+          if(!order){
+            failTool("Order placement response could not be verified.");
+            continue;
+          }
+          placedOrder = order;
+          await clearPendingOrderConfirmation(state.userId,state.conversationId,);
           pendingConfirmation = null;
         }
 
@@ -245,6 +287,13 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
         });
 
         emit("tool_complete", toolCall.name);
+        if(toolCall.name === "place_order" && placedOrder){
+          config.writer?.({
+            type: "order_placed",
+            orderId: placedOrder.orderId,
+            status: placedOrder.status,
+          })
+        }
       } catch (error) {
         const message =
           error instanceof Error

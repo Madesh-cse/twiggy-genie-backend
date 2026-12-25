@@ -158,6 +158,12 @@ export const streamChatController = async (req: Request,res: Response,next: Next
                 toolName: event.toolName,
               });
               break;
+            case "order_placed":
+               sendEvent("order_placed", {
+                 orderId: event.orderId,
+                 status: event.status,
+                });
+                break;
           }
         },
       );

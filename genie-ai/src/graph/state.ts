@@ -26,7 +26,12 @@ export type GenieStreamEvent =
   | { type: "text_delta"; delta: string }
   | { type: "tool_start"; toolName: string }
   | { type: "tool_complete"; toolName: string }
-  | { type: "tool_error"; toolName: string };
+  | { type: "tool_error"; toolName: string }
+  | {
+    type: "order_placed";
+    orderId: string;
+    status: string;
+  }
 
 
 export type PendingToolCall = {
