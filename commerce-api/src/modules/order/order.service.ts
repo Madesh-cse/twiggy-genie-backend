@@ -388,7 +388,8 @@ export const trackOrder = async (userId: string,orderId: string) => {
 
 
 
-export const cancelOrder = async (userId: string,orderId: string, reason: string) => {
+
+export const cancelOrder = async ( userId: string, orderId: string, reason: string,) => {
   if (!mongoose.isValidObjectId(userId)) {
     throw new AppError("Invalid user ID.", 400);
   }
@@ -396,19 +397,25 @@ export const cancelOrder = async (userId: string,orderId: string, reason: string
   if (!mongoose.isValidObjectId(orderId)) {
     throw new AppError("Invalid order ID.", 400);
   }
-  const order = await Order.findOne({ _id: orderId, user: userId, });
+
+  const order = await Order.findOne({
+    _id: orderId,
+    user: userId,
+  });
+
   if (!order) {
     throw new AppError("Order not found.", 404);
   }
-  const cancellableStatuses: OrderStatus[] = ["PLACED", "ACCEPTED",];
+  const cancellableStatuses: OrderStatus[] = ["PLACED", "ACCEPTED", ];
   if (!cancellableStatuses.includes(order.status)) {
     throw new AppError(
       `Order cannot be cancelled because its current status is ${order.status}.`,
-      409
+      409,
     );
   }
-
-  const cancelledOrder = await Order.findOneAndUpdate(
+  // Atomically claim the cancellation and retrieve the
+  // exact previous status from the database.
+  const previousOrder = await Order.findOneAndUpdate(
     {
       _id: orderId,
       user: userId,
@@ -421,15 +428,22 @@ export const cancelOrder = async (userId: string,orderId: string, reason: string
         statusUpdatedAt: new Date(),
       },
     },
-    { new: true }
+    { new: false },
   );
 
-  if (!cancelledOrder) {
+  if (!previousOrder) {
     throw new AppError(
       "Order status changed. Please refresh and try again.",
-      409
+      409,
     );
   }
 
-  return cancelledOrder;
+  const cancelledOrder = await Order.findById(orderId);
+  if (!cancelledOrder) {
+    throw new AppError("Cancelled order could not be retrieved.", 500);
+  }
+  return {
+    order: cancelledOrder,
+    previousStatus: previousOrder.status,
+  };
 };
