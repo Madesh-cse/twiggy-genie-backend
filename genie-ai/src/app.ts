@@ -8,7 +8,24 @@ import conversationRoutes from "./modules/chat/conversation.routes.js";
 const app = express();
 
 app.use(helmet());
-app.use(cors());
+const allowedOrigins = [
+  "https://twiggy-genie-frontend-zeta.vercel.app",
+  "http://localhost:3000",
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: "1mb" }));
 
 app.use("/api/v1/chat", chatRoutes);
