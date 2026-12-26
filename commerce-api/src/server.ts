@@ -8,9 +8,9 @@ const startServer = async (): Promise<void> => {
   try {
     await connectDatabase();
     startOrderStatusSimulator();
-    app.listen(env.PORT, () => {
+   app.listen(env.PORT, "0.0.0.0", () => {
       console.log(`Commerce API running on port ${env.PORT}`);
-    });
+   });
   } 
   catch (error) {
     console.error("Server startup failed:", error);
