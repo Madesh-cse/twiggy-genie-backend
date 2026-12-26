@@ -1,11 +1,46 @@
-import type { ConversationLanguage, ConversationMessage, GenieGraphState, PendingConfirmation,} from "../state.js";
-import {getPendingOrderConfirmation,savePendingOrderConfirmation,clearPendingOrderConfirmation,} from "../../services/conversation.service.js";
+
+import { z } from "zod";
+
+import type {
+  ConversationLanguage,
+  ConversationMessage,
+  GenieGraphState,
+  PendingConfirmation,
+  UserProfile,
+} from "../state.js";
+
+import { env } from "../../config/env.js";
+
+import {
+  getPendingOrderConfirmation,
+  savePendingOrderConfirmation,
+  clearPendingOrderConfirmation,
+} from "../../services/conversation.service.js";
 
 type ApprovalIntent = "approve" | "reject" | "none";
 
-export const detectMessageLanguage = ( message: string,): ConversationLanguage | null => {
+const profileSchema = z.object({
+  diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
+  allergens: z.array(z.string()),
+  city: z.string().min(1),
+  budget: z.number().optional(),
+  address: z.string().optional(),
+});
+
+const currentUserResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    profile: profileSchema,
+  }),
+});
+
+export const detectMessageLanguage = (
+  message: string,
+): ConversationLanguage | null => {
   const text = message.trim();
+
   if (!text) return null;
+
   if (/[\u0900-\u097F]/.test(text)) {
     return "Hindi";
   }
@@ -20,16 +55,23 @@ export const detectMessageLanguage = ( message: string,): ConversationLanguage |
   return "English";
 };
 
-export const getConversationLanguage = (message: string,history: ConversationMessage[],): ConversationLanguage => {
+export const getConversationLanguage = (
+  message: string,
+  history: ConversationMessage[],
+): ConversationLanguage => {
   const currentLanguage = detectMessageLanguage(message);
+
   if (currentLanguage) {
     return currentLanguage;
   }
+
   for (let i = history.length - 1; i >= 0; i--) {
     if (history[i].role !== "user") continue;
+
     const previousLanguage = detectMessageLanguage(
       history[i].content,
     );
+
     if (previousLanguage) {
       return previousLanguage;
     }
@@ -37,9 +79,6 @@ export const getConversationLanguage = (message: string,history: ConversationMes
 
   return "English";
 };
-
-// Detect explicit approval or rejection.
-// Approval is considered only when a pending confirmation exists.
 
 const detectApprovalIntent = (
   message: string,
@@ -60,17 +99,17 @@ const detectApprovalIntent = (
     return "reject";
   }
 
- const approvalPatterns = [
-  /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
-  /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
-  /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
-  /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
-  /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
-  /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
-  /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
-  /^(हाँ|हां|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
-  /^(हाँ|हां|जी हाँ),?\s+(ऑर्डर पक्का करें|ऑर्डर कर दो|ऑर्डर प्लेस करें)$/,
-];
+  const approvalPatterns = [
+    /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
+    /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
+    /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
+    /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
+    /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
+    /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
+    /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
+    /^(हाँ|हां|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
+    /^(हाँ|हां|जी हाँ),?\s+(ऑर्डर पक्का करें|ऑर्डर कर दो|ऑर्डर प्लेस करें)$/,
+  ];
 
   if (approvalPatterns.some((pattern) => pattern.test(text))) {
     return "approve";
@@ -79,80 +118,153 @@ const detectApprovalIntent = (
   return "none";
 };
 
+/**
+ * Retrieves the authenticated user's profile from Commerce API.
+ * The Bearer token is forwarded without exposing it to the LLM.
+ */
+const getAuthenticatedUserProfile = async (
+  authToken: string,
+): Promise<UserProfile> => {
+  const endpoint = new URL(
+    "/api/v1/auth/me",
+    env.COMMERCE_API_URL,
+  );
 
-export const contextNode = async ( state: GenieGraphState,): Promise<Partial<GenieGraphState>> => {
-  const language = getConversationLanguage(state.userMessage, state.history,);
-  const pending = await getPendingOrderConfirmation( state.userId, state.conversationId, );
-  if (!pending) {
-    return {
-      language,
-      pendingConfirmation: null,
-      requiresApproval: false,
-      error: null,
-    };
+  const response = await fetch(endpoint, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+      Accept: "application/json",
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Unable to retrieve user profile. Commerce API returned ${response.status}.`,
+    );
   }
-  const intent = detectApprovalIntent(state.userMessage);
-  console.log("========== APPROVAL DEBUG ==========");
-console.log("User message:", state.userMessage);
-console.log("Detected intent:", intent);
-console.log("Stored confirmation:", pending);
-console.log("====================================");
 
-  if (intent === "reject") {
-    await clearPendingOrderConfirmation(
+  const responseBody: unknown = await response.json();
+
+  const parsed = currentUserResponseSchema.safeParse(responseBody);
+
+  if (!parsed.success) {
+    throw new Error(
+      "Commerce API returned an invalid user profile response.",
+    );
+  }
+
+  return parsed.data.data.profile;
+};
+
+export const contextNode = async (
+  state: GenieGraphState,
+): Promise<Partial<GenieGraphState>> => {
+  const language = getConversationLanguage(
+    state.userMessage,
+    state.history,
+  );
+
+  try {
+    // Load the profile once when entering the graph.
+    const userProfile = await getAuthenticatedUserProfile(
+      state.authToken,
+    );
+
+    const pending = await getPendingOrderConfirmation(
       state.userId,
       state.conversationId,
     );
-    return {
-      language,
-      pendingConfirmation: null,
-      requiresApproval: false,
-      error: null,
-    };
-  }
 
-  const confirmation: PendingConfirmation = {
-    confirmationId: pending.confirmationId,
-    expiresAt: pending.expiresAt.toISOString(),
-    standardApproved: pending.standardApproved,
-    requiresHighValueApproval: pending.requiresHighValueApproval,
-    highValueApproved: pending.highValueApproved,
-  };
-  console.log("Updated confirmation:", confirmation);
-
-  if (intent === "approve") {
-    if (!confirmation.standardApproved) {
-      confirmation.standardApproved = true;
-    } else if (
-      confirmation.requiresHighValueApproval &&
-      !confirmation.highValueApproved
-    ) {
-      confirmation.highValueApproved = true;
+    if (!pending) {
+      return {
+        language,
+        userProfile,
+        pendingConfirmation: null,
+        requiresApproval: false,
+        error: null,
+      };
     }
 
-    await savePendingOrderConfirmation(
-      state.userId,
-      state.conversationId,
-      {
-        confirmationId: confirmation.confirmationId,
-        expiresAt: new Date(confirmation.expiresAt),
-        standardApproved: confirmation.standardApproved,
-        requiresHighValueApproval:
-          confirmation.requiresHighValueApproval,
-        highValueApproved: confirmation.highValueApproved,
-      },
+    const intent = detectApprovalIntent(state.userMessage);
+
+    if (intent === "reject") {
+      await clearPendingOrderConfirmation(
+        state.userId,
+        state.conversationId,
+      );
+
+      return {
+        language,
+        userProfile,
+        pendingConfirmation: null,
+        requiresApproval: false,
+        error: null,
+      };
+    }
+
+    const confirmation: PendingConfirmation = {
+      confirmationId: pending.confirmationId,
+      expiresAt: pending.expiresAt.toISOString(),
+      standardApproved: pending.standardApproved,
+      requiresHighValueApproval:
+        pending.requiresHighValueApproval,
+      highValueApproved: pending.highValueApproved,
+    };
+
+    if (intent === "approve") {
+      if (!confirmation.standardApproved) {
+        confirmation.standardApproved = true;
+      } else if (
+        confirmation.requiresHighValueApproval &&
+        !confirmation.highValueApproved
+      ) {
+        confirmation.highValueApproved = true;
+      }
+
+      await savePendingOrderConfirmation(
+        state.userId,
+        state.conversationId,
+        {
+          confirmationId: confirmation.confirmationId,
+          expiresAt: new Date(confirmation.expiresAt),
+          standardApproved: confirmation.standardApproved,
+          requiresHighValueApproval:
+            confirmation.requiresHighValueApproval,
+          highValueApproved:
+            confirmation.highValueApproved,
+        },
+      );
+    }
+
+    const requiresApproval =
+      !confirmation.standardApproved ||
+      (confirmation.requiresHighValueApproval &&
+        !confirmation.highValueApproved);
+
+    return {
+      language,
+      userProfile,
+      pendingConfirmation: confirmation,
+      requiresApproval,
+      error: null,
+    };
+  } catch (error) {
+    console.error(
+      "Context node failed:",
+      error instanceof Error ? error.message : "Unknown error",
     );
+
+    return {
+      language,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Unable to load user context.",
+      assistantResponse:
+        "I couldn't retrieve your account information. Please try again.",
+      isComplete: true,
+    };
   }
-
-  const requiresApproval =
-    !confirmation.standardApproved ||
-    (confirmation.requiresHighValueApproval &&
-      !confirmation.highValueApproved);
-
-  return {
-    language,
-    pendingConfirmation: confirmation,
-    requiresApproval,
-    error: null,
-  };
 };

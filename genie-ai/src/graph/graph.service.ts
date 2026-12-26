@@ -1,5 +1,10 @@
 import { genieGraph } from "./graph.js";
-import type { ConversationMessage } from "./state.js";
+import type {ConversationMessage,TokenUsage,} from "./state.js";
+
+const GRAPH_RECURSION_LIMIT = 15;
+
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_MESSAGE_LENGTH = 2000;
 
 export interface RunGenieGraphInput {
   message: string;
@@ -18,25 +23,50 @@ export interface RunGenieGraphResult {
     status: "running" | "completed" | "failed";
     result?: string;
   }>;
+  tokenUsage: TokenUsage;
 }
 
-const GRAPH_RECURSION_LIMIT = 12;
+
+const optimizeHistory = (history: ConversationMessage[],): ConversationMessage[] => {
+  return history
+    .filter(
+      (message) =>
+        message.content.trim().length > 0,
+    )
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map((message) => ({
+      role: message.role,
+      content: message.content
+        .trim()
+        .slice(0, MAX_HISTORY_MESSAGE_LENGTH),
+    }));
+};
+
+
+const createEmptyTokenUsage = (): TokenUsage => ({
+  inputTokens: 0,
+  outputTokens: 0,
+  totalTokens: 0,
+});
 
 export const runGenieGraph = async ( input: RunGenieGraphInput,): Promise<RunGenieGraphResult> => {
+  const optimizedHistory = optimizeHistory(
+    input.history,
+  );
+
   const result = await genieGraph.invoke(
     {
       userMessage: input.message,
       userId: input.userId,
       authToken: input.authToken,
       conversationId: input.conversationId,
-      history: input.history,
-
-      // Reset per-request execution state.
+      history: optimizedHistory,
       responseInput: [],
       pendingToolCalls: [],
       toolExecutions: [],
       toolResults: [],
       toolRound: 0,
+      tokenUsage: createEmptyTokenUsage(),
       assistantResponse: "",
       error: null,
       isComplete: false,
@@ -46,30 +76,22 @@ export const runGenieGraph = async ( input: RunGenieGraphInput,): Promise<RunGen
     },
   );
 
-console.log("========== GENIE GRAPH DEBUG ==========");
-console.log("Graph result:", JSON.stringify(result, null, 2));
-console.log("Assistant response:", result?.assistantResponse);
-console.log("Assistant response type:", typeof result?.assistantResponse);
-console.log("Graph error:", result?.error);
-console.log("=======================================");
-
   if (result.error) {
     throw new Error(result.error);
   }
-
-  const rawReply = result?.assistantResponse;
-  const reply =typeof rawReply === "string" ? rawReply.trim() : "";
+  const rawReply = result.assistantResponse;
+  const reply =typeof rawReply === "string"   ? rawReply.trim()   : "";
 
   if (!reply) {
     throw new Error(
       "The Genie assistant could not generate a response.",
     );
   }
-
   return {
     conversationId: input.conversationId,
     reply,
     language: result.language,
     toolExecutions: result.toolExecutions,
+    tokenUsage: result.tokenUsage,
   };
 };

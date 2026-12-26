@@ -2,46 +2,54 @@ import type { GenieGraphState } from "../state.js";
 
 export type GraphRoute = "tools" | "end";
 
-export const routeAfterAgent = (state: GenieGraphState,): GraphRoute => {
+export const routeAfterAgent = ( state: GenieGraphState,): GraphRoute => {
   if (state.error || state.isComplete) {
     return "end";
   }
-  // agent selected valid tool calls.
-  if (state.pendingToolCalls.length > 0) {
-    return "tools";
+
+  if (state.pendingToolCalls.length === 0) {
+    return "end";
   }
 
   console.log("[GRAPH ROUTING]", {
-  node: "agent",
-  toolRound: state.toolRound,
-  maxToolRounds: state.maxToolRounds,
-  pendingToolCalls: state.pendingToolCalls.map(
-    (tool) => tool.name,
-  ),
-  isComplete: state.isComplete,
-  error: state.error,
-});
+    node: "agent",
+    decision: "tools",
+    toolRound: state.toolRound,
+    maxToolRounds: state.maxToolRounds,
+    pendingToolCalls: state.pendingToolCalls.map(
+      (tool) => tool.name,
+    ),
+  });
 
-  return "end";
+  // The agent node already enforces the maximum
+  // number of tool rounds before generating calls.
+  return "tools";
 };
 
-export const routeAfterTools = ( state: GenieGraphState,): "agent" | "end" => {
-  //  execution failed at the graph level.
+export const routeAfterTools = (
+  state: GenieGraphState,
+): "agent" | "end" => {
   if (state.error || state.isComplete) {
     return "end";
   }
-  // Return to the agent only when tool results are available.
+
   if (state.toolResults.length > 0) {
+    console.log("[GRAPH ROUTING]", {
+      node: "tools",
+      decision: "agent",
+      toolResults: state.toolResults.length,
+      toolRound: state.toolRound,
+    });
+
     return "agent";
   }
 
   console.log("[GRAPH ROUTING]", {
-  node: "tools",
-  toolResults: state.toolResults.length,
-  pendingToolCalls: state.pendingToolCalls.length,
-  toolRound: state.toolRound,
-  isComplete: state.isComplete,
-});
+    node: "tools",
+    decision: "end",
+    toolResults: 0,
+    toolRound: state.toolRound,
+  });
 
   return "end";
 };

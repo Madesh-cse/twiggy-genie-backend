@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import { z } from "zod";
 
@@ -7,6 +6,7 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().default("gpt-5.6-luna"),
   MCP_SERVER_URL: z.string().url(),
+  COMMERCE_API_URL: z.string().url(),
   JWT_SECRET: z.string().min(1),
   MONGODB_URI: z.string().min(1),
 });

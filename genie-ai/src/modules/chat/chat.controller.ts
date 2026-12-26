@@ -75,6 +75,18 @@ export const chatController = async (req: Request, res: Response, next: NextFunc
       data: {
         conversationId: activeConversationId,
         reply,
+        evaluation:{
+          tokenUsage: result.tokenUsage,
+          toolMetrics: {
+            totalCalls: result.toolExecutions.length,
+            successfulCalls: result.toolExecutions.filter((tool)=>tool.status === "completed").length,
+            failedCalls: result.toolExecutions.filter( (tool) => tool.status === "failed",).length,
+            tools: result.toolExecutions.map((tool)=>({
+              toolName: tool.toolName,
+              status: tool.status,
+            }))
+          }
+        }
       },
     });
   } catch (error) {

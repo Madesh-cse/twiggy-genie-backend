@@ -1,8 +1,10 @@
+
 import type { ResponseInputItem } from "openai/resources/responses/responses.js";
 import type { LangGraphRunnableConfig } from "@langchain/langgraph";
+import { env } from "../../config/env.js";
 import { createMcpClient } from "../../services/mcp-client.service.js";
-import { savePendingOrderConfirmation, clearPendingOrderConfirmation,} from "../../services/conversation.service.js";
-import type {GenieGraphState,ToolResult,PendingConfirmation,} from "../state.js";
+import {savePendingOrderConfirmation,clearPendingOrderConfirmation,} from "../../services/conversation.service.js";
+import type { GenieGraphState, ToolResult, PendingConfirmation,} from "../state.js";
 
 interface PreviewOrderData {
   confirmationId: string;
@@ -10,15 +12,32 @@ interface PreviewOrderData {
   requiresAdditionalConfirmation: boolean;
 }
 
-
 interface PlacedOrderData {
   orderId: string;
   status: string;
 }
 
-const extractPlacedOrderData = ( output: string): PlacedOrderData | null => {
+/**
+ * Compact JSON responses before sending them back to OpenAI.
+ *
+ * Original output is preserved separately for execution auditing.
+ * Non-JSON text is returned unchanged.
+ */
+const compactToolOutput = (output: string): string => {
   try {
     const parsed: unknown = JSON.parse(output);
+    return JSON.stringify(parsed);
+  } catch {
+    return output;
+  }
+};
+
+const extractPlacedOrderData = (
+  output: string,
+): PlacedOrderData | null => {
+  try {
+    const parsed: unknown = JSON.parse(output);
+
     if (
       typeof parsed !== "object" ||
       parsed === null ||
@@ -26,16 +45,27 @@ const extractPlacedOrderData = ( output: string): PlacedOrderData | null => {
     ) {
       return null;
     }
+
     const data = parsed.data;
+
     if (typeof data !== "object" || data === null) {
       return null;
     }
-    const candidate = data as Record<string, unknown>;
-    const orderId = typeof candidate._id === "string"  ? candidate._id: typeof candidate.id === "string"
-      ? candidate.id
-      : null;
 
-    if ( !orderId || !/^[a-f\d]{24}$/i.test(orderId) || typeof candidate.status !== "string") {
+    const candidate = data as Record<string, unknown>;
+
+    const orderId =
+      typeof candidate._id === "string"
+        ? candidate._id
+        : typeof candidate.id === "string"
+          ? candidate.id
+          : null;
+
+    if (
+      !orderId ||
+      !/^[a-f\d]{24}$/i.test(orderId) ||
+      typeof candidate.status !== "string"
+    ) {
       return null;
     }
 
@@ -47,7 +77,6 @@ const extractPlacedOrderData = ( output: string): PlacedOrderData | null => {
     return null;
   }
 };
-
 
 const getToolOutput = (
   result: {
@@ -64,17 +93,28 @@ const getToolOutput = (
     .join("\n");
 };
 
-const extractPreviewData = (output: string,): PreviewOrderData | null => {
+const extractPreviewData = (
+  output: string,
+): PreviewOrderData | null => {
   try {
     const parsed: unknown = JSON.parse(output);
-    if ( typeof parsed !== "object" || parsed === null || !("data" in parsed)) {
+
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("data" in parsed)
+    ) {
       return null;
     }
+
     const data = parsed.data;
+
     if (typeof data !== "object" || data === null) {
       return null;
     }
+
     const candidate = data as Record<string, unknown>;
+
     if (
       typeof candidate.confirmationId !== "string" ||
       typeof candidate.expiresAt !== "string" ||
@@ -84,7 +124,9 @@ const extractPreviewData = (output: string,): PreviewOrderData | null => {
     }
 
     if (
-      !Number.isFinite(Date.parse(candidate.expiresAt)) || Date.parse(candidate.expiresAt) <= Date.now()) {
+      !Number.isFinite(Date.parse(candidate.expiresAt)) ||
+      Date.parse(candidate.expiresAt) <= Date.now()
+    ) {
       return null;
     }
 
@@ -99,7 +141,10 @@ const extractPreviewData = (output: string,): PreviewOrderData | null => {
   }
 };
 
-export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnableConfig,): Promise<Partial<GenieGraphState>> => {
+export const toolsNode = async (
+  state: GenieGraphState,
+  config: LangGraphRunnableConfig,
+): Promise<Partial<GenieGraphState>> => {
   if (!state.authToken) {
     return {
       error: "Authentication token is missing.",
@@ -109,10 +154,15 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
 
   const executions = [...state.toolExecutions];
   const results: ToolResult[] = [];
+
   let pendingConfirmation = state.pendingConfirmation;
   let placedOrder: PlacedOrderData | null = null;
 
-  const emit = ( type: "tool_start" | "tool_complete" | "tool_error", toolName: string, message?: string,) => {
+  const emit = (
+    type: "tool_start" | "tool_complete" | "tool_error",
+    toolName: string,
+    message?: string,
+  ) => {
     config.writer?.({
       type,
       toolName,
@@ -120,10 +170,13 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
     });
   };
 
-  let mcpClient: Awaited<ReturnType<typeof createMcpClient>> | undefined;
+  let mcpClient:
+    | Awaited<ReturnType<typeof createMcpClient>>
+    | undefined;
 
   try {
     mcpClient = await createMcpClient(state.authToken);
+
     for (const toolCall of state.pendingToolCalls) {
       const execution = {
         toolName: toolCall.name,
@@ -168,6 +221,7 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
 
       const toolArguments = args as Record<string, unknown>;
 
+      // Validate order approval before calling place_order.
       if (toolCall.name === "place_order") {
         const confirmation = pendingConfirmation;
 
@@ -216,11 +270,20 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
       }
 
       try {
+          console.log("\n========== GENIE MCP DEBUG ==========");
+          console.log("Tool:", toolCall.name);
+          console.log("Arguments:", JSON.stringify(toolArguments, null, 2));
+          console.log("Timestamp:", new Date().toISOString());
         const result = await mcpClient.callTool({
           name: toolCall.name,
           arguments: toolArguments,
         });
 
+        // DEBUG: Log MCP tool response
+        console.log("Tool Result:",getToolOutput(result));
+        console.log("Is Error:", result.isError ?? false);
+        console.log("========== EXECUTION COMPLETED ==========\n");
+        // Keep the original response for validation and auditing.
         const output = getToolOutput(result);
 
         if (result.isError) {
@@ -228,6 +291,7 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
           continue;
         }
 
+        // Validate and persist order preview confirmation.
         if (toolCall.name === "preview_order") {
           const preview = extractPreviewData(output);
 
@@ -260,39 +324,51 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
             },
           );
 
-          // Keep the new confirmation in the active graph state.
           pendingConfirmation = newConfirmation;
         }
 
+        // Verify successful order placement.
         if (toolCall.name === "place_order") {
           const order = extractPlacedOrderData(output);
-          if(!order){
-            failTool("Order placement response could not be verified.");
+
+          if (!order) {
+            failTool(
+              "Order placement response could not be verified.",
+            );
             continue;
           }
+
           placedOrder = order;
-          await clearPendingOrderConfirmation(state.userId,state.conversationId,);
+
+          await clearPendingOrderConfirmation(
+            state.userId,
+            state.conversationId,
+          );
+
           pendingConfirmation = null;
         }
 
+        // FULL OUTPUT: retained for auditing and evaluation.
         executions[executions.length - 1] = {
           ...execution,
           status: "completed",
           result: output,
         };
 
+        // COMPACT OUTPUT: passed to the LLM.
         results.push({
           callId: toolCall.id,
-          output,
+          output: compactToolOutput(output),
         });
 
         emit("tool_complete", toolCall.name);
-        if(toolCall.name === "place_order" && placedOrder){
+
+        if (toolCall.name === "place_order" && placedOrder) {
           config.writer?.({
             type: "order_placed",
             orderId: placedOrder.orderId,
             status: placedOrder.status,
-          })
+          });
         }
       } catch (error) {
         const message =
@@ -304,6 +380,7 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
       }
     }
 
+    // Match every function output with its original call ID.
     const continuationItems: ResponseInputItem[] =
       results.map((result) => ({
         type: "function_call_output",
@@ -314,12 +391,15 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
     return {
       toolExecutions: executions,
       toolResults: results,
+
       responseInput: [
         ...state.responseInput,
         ...continuationItems,
       ],
+
       pendingToolCalls: [],
       pendingConfirmation,
+
       requiresApproval:
         pendingConfirmation !== null &&
         (
@@ -329,6 +409,7 @@ export const toolsNode = async (state: GenieGraphState, config: LangGraphRunnabl
             !pendingConfirmation.highValueApproved
           )
         ),
+
       error: null,
     };
   } catch (error) {

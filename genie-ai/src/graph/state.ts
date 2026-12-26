@@ -14,6 +14,20 @@ export type ToolExecution = {
   result?: string;
 };
 
+export type UserProfile = {
+  diet: "veg" | "jain" | "eggetarian" | "nonveg";
+  allergens: string[];
+  city: string;
+  budget?: number;
+  address?: string;
+};
+
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+};
+
 export type PendingConfirmation = {
   confirmationId: string;
   expiresAt: string;
@@ -45,6 +59,12 @@ export type ToolResult = {
   output: string;
 };
 
+const emptyTokenUsage = (): TokenUsage => ({
+  inputTokens: 0,
+  outputTokens: 0,
+  totalTokens: 0,
+});
+
 export const GenieState = Annotation.Root({
   // Current request
   userMessage: Annotation<string>(),
@@ -61,6 +81,11 @@ export const GenieState = Annotation.Root({
     reducer: (_, next) => next,
     default: () => [],
   }),
+
+  userProfile: Annotation<UserProfile | null>({
+    reducer: (_, next) => next,
+    default: () => null,
+ }),
 
   language: Annotation<ConversationLanguage>({
     reducer: (_, next) => next,
@@ -104,6 +129,16 @@ export const GenieState = Annotation.Root({
   maxToolRounds: Annotation<number>({
     reducer: (_, next) => next,
     default: () => 5,
+  }),
+
+    // OpenAI token usage
+  tokenUsage: Annotation<TokenUsage>({
+    reducer: (current, next) => ({
+      inputTokens: current.inputTokens + next.inputTokens,
+      outputTokens: current.outputTokens + next.outputTokens,
+      totalTokens: current.totalTokens + next.totalTokens,
+    }),
+    default: emptyTokenUsage,
   }),
 
   // Final response
