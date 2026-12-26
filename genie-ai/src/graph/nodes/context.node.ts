@@ -104,6 +104,7 @@ const detectApprovalIntent = (
     /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
     /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
     /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
+    /^(everything is good|everything looks good|everything is fine|all good),?\s*(please\s+)?(place|confirm|submit)\s+(the\s+)?order$/,
     /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
     /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
     /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
