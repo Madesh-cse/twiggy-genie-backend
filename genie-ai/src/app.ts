@@ -9,7 +9,7 @@ const app = express();
 
 app.use(helmet());
 const allowedOrigins = [
-  "https://twiggy-genie-frontend-zeta.vercel.app",
+  "https://twiggy-genie-frontend-alpha.vercel.app",
   "http://localhost:3000",
 ];
 
