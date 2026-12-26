@@ -10,9 +10,22 @@ import { registerMenuTools } from "./tools/menu.tools.js";
 import { registerCartTools } from "./tools/cart.tools.js";
 import { registerOrderTools } from "./tools/order.tools.js";
 
-const app = createMcpExpressApp();
+const app = createMcpExpressApp({
+  host: "0.0.0.0",
+  allowedHosts: [
+    "twiggy-mcp-server-xqxu.onrender.com",
+    "localhost",
+    "127.0.0.1",
+  ],
+});
+
 const PORT = Number(process.env.PORT) || 5001;
 app.use(express.json());
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Twiggy Genie MCP Server running on port ${PORT}`);
+  console.log(`Health: http://localhost:${PORT}/health`);
+  console.log(`MCP endpoint: http://localhost:${PORT}/mcp`);
+});
 
 app.get("/health", (_req, res) => {
   res.status(200).json({
