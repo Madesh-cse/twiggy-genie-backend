@@ -1,16 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import {getMenuSchema,type MenuSearchResponse,} from "../schemas/menu.schema.js";
+import { getMenuSchema, type MenuSearchResponse,} from "../schemas/menu.schema.js";
 import { CommerceApiClient, CommerceApiError,} from "../services/commerce-api.service.js";
 
-export const registerMenuTools = (server: McpServer,client: CommerceApiClient,): void => {
-  server.registerTool("get_menu",
+export const registerMenuTools = ( server: McpServer, client: CommerceApiClient,): void => {
+  server.registerTool(
+    "get_menu",
     {
       title: "Get Restaurant Menu",
       description:
-        "Retrieve dishes for a specific restaurant. " +
-        "Supports dietary type, Jain-friendly, price, spice and allergen filters. " +
-        "Use the restaurant external ID returned by search_restaurants. " +
-        "Use excludeAllergens to exclude dishes containing specified allergens.",
+        "Retrieve dishes for a restaurant using its external ID. " +
+        "Supports dietary, Jain-friendly, price, spice and allergen filters. " +
+        "Use excludeAllergens to exclude specified allergens.",
       inputSchema: getMenuSchema,
     },
     async (input) => {
@@ -37,10 +37,7 @@ export const registerMenuTools = (server: McpServer,client: CommerceApiClient,):
         }
 
         if (input.excludeAllergens?.length) {
-          params.set(
-            "excludeAllergens",
-            input.excludeAllergens.join(","),
-          );
+          params.set("excludeAllergens", input.excludeAllergens.join(","));
         }
 
         if (input.sortBy) {
@@ -59,7 +56,7 @@ export const registerMenuTools = (server: McpServer,client: CommerceApiClient,):
           content: [
             {
               type: "text" as const,
-              text: JSON.stringify(result, null, 2),
+              text: JSON.stringify(result),
             },
           ],
         };
