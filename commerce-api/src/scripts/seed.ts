@@ -4,8 +4,8 @@ import mongoose from "mongoose";
 import { connectDatabase } from "../config/database";
 import Restaurant from "../models/restaurant.model";
 import Dish from "../models/dish.model";
-import restaurantsData from "../../../../dataset/restaurants.json";
-import dishesData from "../../../../dataset/dishes.json";
+import restaurantsData from "../../../dataset/restaurants.json";
+import dishesData from "../../../dataset/dishes.json";
 import {getRestaurantImage,getDishImage,} from "../data/image-catalog";
 
 type ImageData = {

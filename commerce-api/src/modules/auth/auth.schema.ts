@@ -20,12 +20,10 @@ export const loginSchema = z.object({
 });
 
 export const evalTokenSchema = z.object({
-  profile: z.object({
-    diet: z.enum(dietOptions),
-    allergens: z.array(z.string()).default([]),
-    city: z.string().trim().min(2),
-    budget: z.number().positive().default(500),
-  }),
+  diet: z.enum(dietOptions),
+  allergens: z.array(z.string().trim()).default([]),
+  city: z.string().trim().min(2),
+  budget: z.number().positive().default(500),
 });
 
 export const updateProfileSchema = z.object({

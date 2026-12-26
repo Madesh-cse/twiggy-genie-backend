@@ -2,15 +2,20 @@ import Restaurant from "../../models/restaurant.model";
 import Dish from "../../models/dish.model";
 import { MenuSearchInput } from "./menu.schema";
 
-export const getRestaurantMenu = async (restaurantExternalId: string,filters: MenuSearchInput) => {
-  //Find restaurant using its dataset ID.
-  const restaurant = await Restaurant.findOne({externalId: restaurantExternalId,}).lean();
+export const getRestaurantMenu = async ( restaurantExternalId: string, filters: MenuSearchInput,) => {
+  const restaurant = await Restaurant.findOne({
+    externalId: restaurantExternalId,
+  }).lean();
+
   if (!restaurant) {
     return null;
   }
 
-  //Build dish filters.
-  const dishFilter: Record<string, unknown> = {restaurantId: restaurant._id,};
+  // Build dish filters.
+  const dishFilter: Record<string, unknown> = {
+    restaurantId: restaurant._id,
+  };
+
   if (filters.vegType) {
     dishFilter.vegType = filters.vegType;
   }
@@ -37,12 +42,21 @@ export const getRestaurantMenu = async (restaurantExternalId: string,filters: Me
     };
   }
 
-  //Configure sorting.
+  // Configure sorting.
   const sortDirection = filters.sortOrder === "asc" ? 1 : -1;
-  const sortOptions: Record<string, 1 | -1> = {[filters.sortBy]: sortDirection,};
+
+  const sortOptions: Record<string, 1 | -1> = {
+    [filters.sortBy]: sortDirection,
+  };
+
   const skip = (filters.page - 1) * filters.limit;
+
+  // Fetch only fields required by the AI ordering workflow.
   const [dishes, total] = await Promise.all([
     Dish.find(dishFilter)
+      .select(
+        "externalId name imageUrl vegType jainFriendly spiceLevel allergens price prepMinutes rating",
+      )
       .sort(sortOptions)
       .skip(skip)
       .limit(filters.limit)
@@ -50,6 +64,7 @@ export const getRestaurantMenu = async (restaurantExternalId: string,filters: Me
 
     Dish.countDocuments(dishFilter),
   ]);
+
   return {
     restaurant: {
       id: restaurant.externalId,
@@ -59,7 +74,21 @@ export const getRestaurantMenu = async (restaurantExternalId: string,filters: Me
       rating: restaurant.rating,
       isOpen: restaurant.isOpen,
     },
-    dishes,
+
+    dishes: dishes.map((dish) => ({
+      id: dish._id.toString(),
+      externalId: dish.externalId,
+      name: dish.name,
+      imageUrl: dish.imageUrl,
+      vegType: dish.vegType,
+      jainFriendly: dish.jainFriendly,
+      spiceLevel: dish.spiceLevel,
+      allergens: dish.allergens,
+      price: dish.price,
+      prepMinutes: dish.prepMinutes,
+      rating: dish.rating,
+    })),
+
     pagination: {
       total,
       page: filters.page,

@@ -16,10 +16,10 @@ export const createEvaluationToken = async (input: EvalTokenInput): Promise<stri
     email,
     passwordHash,
     profile: {
-      diet: input.profile.diet,
-      allergens: input.profile.allergens,
-      city: input.profile.city,
-      budget: input.profile.budget,
+      diet: input.diet,
+      allergens: input.allergens,
+      city: input.city,
+      budget: input.budget,
     },
   });
   const token = jwt.sign(
