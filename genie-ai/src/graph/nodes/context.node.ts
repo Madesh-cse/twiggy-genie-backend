@@ -34,6 +34,10 @@ const currentUserResponseSchema = z.object({
   }),
 });
 
+// --------------------------------------------------
+// LANGUAGE DETECTION
+// --------------------------------------------------
+
 export const detectMessageLanguage = (
   message: string,
 ): ConversationLanguage | null => {
@@ -80,20 +84,48 @@ export const getConversationLanguage = (
   return "English";
 };
 
+// --------------------------------------------------
+// APPROVAL NORMALIZATION
+// --------------------------------------------------
+
+const normalizeApprovalMessage = (message: string): string => {
+  return message
+    .trim()
+    .toLowerCase()
+
+    // Normalize common Hindi variations.
+    .replace(/हां/g, "हाँ")
+    .replace(/नही/g, "नहीं")
+    .replace(/आर्डर/g, "ऑर्डर")
+
+    // Remove currency amount AND its Hindi connector.
+    // Example: ₹315.60 का -> ""
+    .replace(
+      /₹\s*[\d,]+(?:\.\d{1,2})?\s*(?:का|की|के|में)?/g,
+      " ",
+    )
+
+    // Normalize punctuation.
+    .replace(/[.!?,।]/g, " ")
+
+    // Normalize spaces.
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
+// --------------------------------------------------
+// APPROVAL INTENT DETECTION
+// --------------------------------------------------
 
 const detectApprovalIntent = (
   message: string,
 ): ApprovalIntent => {
-  const text = message
-  .trim()
-  .toLowerCase()
-  .replace(/₹\s*[\d,]+(?:\.\d{1,2})?/g, " ")
-  .replace(/[.!?,।]/g, " ")
-  .replace(/हां/g, "हाँ")
-  .replace(/नही/g, "नहीं")
-  .replace(/आर्डर/g, "ऑर्डर")
-  .replace(/\s+/g, " ")
-  .trim();
+  const text = normalizeApprovalMessage(message);
+
+  console.log("[APPROVAL NORMALIZATION]", {
+    originalMessage: message,
+    normalizedMessage: text,
+  });
 
   const rejectionPatterns = [
     /^(no|nope|cancel|reject|don't place|do not place|not now|stop)$/,
@@ -102,46 +134,74 @@ const detectApprovalIntent = (
   ];
 
   if (rejectionPatterns.some((pattern) => pattern.test(text))) {
+    console.log("[APPROVAL MATCH]", {
+      intent: "reject",
+      normalizedMessage: text,
+    });
+
     return "reject";
   }
 
   const approvalPatterns = [
-  // English
-  /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
-  /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
-  /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
-  /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
-  /^(everything is good|everything looks good|everything is fine|all good),?\s*(please\s+)?(place|confirm|submit)\s+(the\s+)?order$/,
+    // English - unchanged
+    /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
+    /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
+    /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
+    /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
+    /^(everything is good|everything looks good|everything is fine|all good),?\s*(please\s+)?(place|confirm|submit)\s+(the\s+)?order$/,
 
-  // Hinglish
-  /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
-  /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
-  /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
-  /^(haan|han|ha),?\s*(please\s*)?(order\s*)?(place\s+kar\s+do|kar\s+do|kar\s+dena|confirm\s+kar\s+do)$/,
-   // Hindi: simple standalone confirmations
-  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल|कर दो|पक्का)$/,
-  // Hindi: simple order confirmations
-  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|पक्का करें)$/,
-  // Hindi: order confirmation with price
-  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(₹\s*[\d,]+(?:\.\d{1,2})?\s*(का|में)\s*)?(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|पक्का करें)$/,
-  // Hindi: explicit permission
-  /^(हाँ|हां|जी|जी हाँ),?\s*(मैं\s*)?(इस\s*)?ऑर्डर\s*(प्लेस करने की अनुमति देता हूँ|प्लेस करने की पुष्टि करता हूँ)$/,
-  // Hindi: conversational confirmation
-  /^(हाँ|हां|जी|जी हाँ),?\s*(कृपया\s*)?(ऑर्डर कर दीजिए|ऑर्डर कर दें|ऑर्डर कर दो|ऑर्डर प्लेस कर दीजिए)$/,
-];
+    // Hinglish - unchanged
+    /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
+    /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
+    /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
+    /^(haan|han|ha),?\s*(please\s*)?(order\s*)?(place\s+kar\s+do|kar\s+do|kar\s+dena|confirm\s+kar\s+do)$/,
 
-  if (approvalPatterns.some((pattern) => pattern.test(text))) {
+    // Hindi: standalone confirmations
+    /^(हाँ|जी|जी हाँ|ठीक है|बिल्कुल|कर दो|पक्का)$/,
+
+    // Hindi: order confirmation
+    /^(हाँ|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|कंफर्म करें|कन्फर्म कर दें|कंफर्म कर दें|पक्का करें)$/,
+
+    // Hindi: order confirmation with an amount.
+    // Amount is removed during normalization.
+    /^(हाँ|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|कंफर्म करें|कन्फर्म कर दें|कंफर्म कर दें|पक्का करें)$/,
+
+    // Hindi: explicit permission
+    /^(हाँ|जी|जी हाँ),?\s*(मैं\s*)?(इस\s*)?ऑर्डर\s*(प्लेस करने की अनुमति देता हूँ|प्लेस करने की पुष्टि करता हूँ)$/,
+
+    // Hindi: conversational confirmation
+    /^(हाँ|जी|जी हाँ),?\s*(कृपया\s*)?(ऑर्डर कर दीजिए|ऑर्डर कर दें|ऑर्डर कर दो|ऑर्डर प्लेस कर दीजिए)$/,
+
+    // Hindi: short confirmation command
+    /^(ऑर्डर कन्फर्म करें|ऑर्डर कंफर्म करें|ऑर्डर प्लेस करें)$/,
+  ];
+
+  const matchedPattern = approvalPatterns.find(
+    (pattern) => pattern.test(text),
+  );
+
+  if (matchedPattern) {
+    console.log("[APPROVAL MATCH]", {
+      intent: "approve",
+      normalizedMessage: text,
+      matchedPattern: matchedPattern.toString(),
+    });
+
     return "approve";
   }
+
+  console.log("[APPROVAL NO MATCH]", {
+    normalizedMessage: text,
+    availableLanguage: detectMessageLanguage(message),
+  });
 
   return "none";
 };
 
+// --------------------------------------------------
+// AUTHENTICATED USER PROFILE
+// --------------------------------------------------
 
-/**
- * Retrieves the authenticated user's profile from Commerce API.
- * The Bearer token is forwarded without exposing it to the LLM.
- */
 const getAuthenticatedUserProfile = async (
   authToken: string,
 ): Promise<UserProfile> => {
@@ -178,6 +238,10 @@ const getAuthenticatedUserProfile = async (
   return parsed.data.data.profile;
 };
 
+// --------------------------------------------------
+// CONTEXT NODE
+// --------------------------------------------------
+
 export const contextNode = async (
   state: GenieGraphState,
 ): Promise<Partial<GenieGraphState>> => {
@@ -187,7 +251,6 @@ export const contextNode = async (
   );
 
   try {
-    // Load the profile once when entering the graph.
     const userProfile = await getAuthenticatedUserProfile(
       state.authToken,
     );
@@ -196,6 +259,13 @@ export const contextNode = async (
       state.userId,
       state.conversationId,
     );
+
+    console.log("[CONTEXT NODE]", {
+      userId: state.userId,
+      conversationId: state.conversationId,
+      language,
+      pendingConfirmationExists: Boolean(pending),
+    });
 
     if (!pending) {
       return {
@@ -208,22 +278,27 @@ export const contextNode = async (
     }
 
     const intent = detectApprovalIntent(state.userMessage);
+
     console.log("[APPROVAL DEBUG]", {
-  originalMessage: state.userMessage,
-  detectedLanguage: language,
-  detectedIntent: intent,
-  pendingConfirmationExists: Boolean(pending),
-  standardApproved: pending?.standardApproved,
-  requiresHighValueApproval:
-    pending?.requiresHighValueApproval,
-  highValueApproved: pending?.highValueApproved,
-});
+      originalMessage: state.userMessage,
+      detectedLanguage: language,
+      detectedIntent: intent,
+      pendingConfirmationExists: true,
+      standardApproved: pending.standardApproved,
+      requiresHighValueApproval:
+        pending.requiresHighValueApproval,
+      highValueApproved: pending.highValueApproved,
+    });
 
     if (intent === "reject") {
       await clearPendingOrderConfirmation(
         state.userId,
         state.conversationId,
       );
+
+      console.log("[APPROVAL REJECTED]", {
+        message: "Pending confirmation cleared.",
+      });
 
       return {
         language,
@@ -267,18 +342,27 @@ export const contextNode = async (
         },
       );
 
-      console.log("[APPROVAL DEBUG] Updated confirmation:", {
-  standardApproved: confirmation.standardApproved,
-  requiresHighValueApproval:
-    confirmation.requiresHighValueApproval,
-  highValueApproved: confirmation.highValueApproved,
-});
+      console.log("[APPROVAL UPDATED]", {
+        confirmationId: confirmation.confirmationId,
+        standardApproved: confirmation.standardApproved,
+        requiresHighValueApproval:
+          confirmation.requiresHighValueApproval,
+        highValueApproved: confirmation.highValueApproved,
+      });
     }
 
     const requiresApproval =
       !confirmation.standardApproved ||
       (confirmation.requiresHighValueApproval &&
         !confirmation.highValueApproved);
+
+    console.log("[APPROVAL FINAL STATE]", {
+      standardApproved: confirmation.standardApproved,
+      requiresHighValueApproval:
+        confirmation.requiresHighValueApproval,
+      highValueApproved: confirmation.highValueApproved,
+      requiresApproval,
+    });
 
     return {
       language,
@@ -289,8 +373,8 @@ export const contextNode = async (
     };
   } catch (error) {
     console.error(
-      "Context node failed:",
-      error instanceof Error ? error.message : "Unknown error",
+      "[CONTEXT NODE ERROR]",
+      error instanceof Error ? error.stack : error,
     );
 
     return {
