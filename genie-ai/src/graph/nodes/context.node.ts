@@ -195,6 +195,16 @@ export const contextNode = async (
     }
 
     const intent = detectApprovalIntent(state.userMessage);
+    console.log("[APPROVAL DEBUG]", {
+  originalMessage: state.userMessage,
+  detectedLanguage: language,
+  detectedIntent: intent,
+  pendingConfirmationExists: Boolean(pending),
+  standardApproved: pending?.standardApproved,
+  requiresHighValueApproval:
+    pending?.requiresHighValueApproval,
+  highValueApproved: pending?.highValueApproved,
+});
 
     if (intent === "reject") {
       await clearPendingOrderConfirmation(
@@ -243,6 +253,13 @@ export const contextNode = async (
             confirmation.highValueApproved,
         },
       );
+
+      console.log("[APPROVAL DEBUG] Updated confirmation:", {
+  standardApproved: confirmation.standardApproved,
+  requiresHighValueApproval:
+    confirmation.requiresHighValueApproval,
+  highValueApproved: confirmation.highValueApproved,
+});
     }
 
     const requiresApproval =
