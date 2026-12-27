@@ -13,6 +13,7 @@ The backend is divided into three independently maintainable services:
 ## Live Application
 
 **Live Demo:** [Twiggy Genie](https://twiggy-genie-frontend-alpha.vercel.app/register)
+**Frontend Repo:** [Frontend Repository link](https://github.com/Madesh-cse/twiggy-genie-frontend)
 
 ### Production Services
 
