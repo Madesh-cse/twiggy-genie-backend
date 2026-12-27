@@ -85,14 +85,15 @@ const detectApprovalIntent = (
   message: string,
 ): ApprovalIntent => {
   const text = message
-    .trim()
-    .toLowerCase()
-    .replace(/[.!?।]+$/g, "")
-    .replace(/\s+/g, " ")
-    // Normalize common Hindi/Hinglish spelling variations.
-    .replace(/हां/g, "हाँ")
-    .replace(/नही/g, "नहीं")
-    .replace(/आर्डर/g, "ऑर्डर");
+  .trim()
+  .toLowerCase()
+  .replace(/₹\s*[\d,]+(?:\.\d{1,2})?/g, " ")
+  .replace(/[.!?,।]/g, " ")
+  .replace(/हां/g, "हाँ")
+  .replace(/नही/g, "नहीं")
+  .replace(/आर्डर/g, "ऑर्डर")
+  .replace(/\s+/g, " ")
+  .trim();
 
   const rejectionPatterns = [
     /^(no|nope|cancel|reject|don't place|do not place|not now|stop)$/,
@@ -117,23 +118,16 @@ const detectApprovalIntent = (
   /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
   /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
   /^(haan|han|ha),?\s*(please\s*)?(order\s*)?(place\s+kar\s+do|kar\s+do|kar\s+dena|confirm\s+kar\s+do)$/,
-
-  // Hindi: standalone confirmations
-  /^(हाँ|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
-
-  // Hindi: explicit order approval
-  /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(ऑर्डर\s*)?(प्लेस करें|करें|कर दो|कर दीजिए|कर दीजिये|कर दें|पक्का करें)$/,
-
-  // Hindi: explicit order approval without initial "हाँ"
-  /^(ऑर्डर\s*)?(प्लेस करें|कर दो|कर दीजिए|कर दीजिये|कर दें|पक्का करें)$/,
-  // Hindi: confirmation with price and complete sentences
- /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(₹\s*[\d,]+(?:\.\d{1,2})?\s*(में\s*)?)?(मेरा\s*)?ऑर्डर\s*(कन्फर्म|पक्का)\s*(करके\s*)?(प्लेस|कर)\s*(करें|कर दीजिए|कर दें|कर दो)$/,
-
- // Hindi: confirmation without price
- /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(मेरा\s*)?ऑर्डर\s*(कन्फर्म|पक्का)\s*(करके\s*)?(प्लेस|कर)\s*(करें|कर दीजिए|कर दें|कर दो)$/,
-
- // Hindi: shorter explicit confirmations
- /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(ऑर्डर\s*)?(प्लेस करें|कर दीजिए|कर दें|कर दो)$/,
+   // Hindi: simple standalone confirmations
+  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल|कर दो|पक्का)$/,
+  // Hindi: simple order confirmations
+  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|पक्का करें)$/,
+  // Hindi: order confirmation with price
+  /^(हाँ|हां|जी|जी हाँ|ठीक है|बिल्कुल),?\s*(₹\s*[\d,]+(?:\.\d{1,2})?\s*(का|में)\s*)?(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|करें|कर दो|कर दीजिए|कर दें|कन्फर्म करें|पक्का करें)$/,
+  // Hindi: explicit permission
+  /^(हाँ|हां|जी|जी हाँ),?\s*(मैं\s*)?(इस\s*)?ऑर्डर\s*(प्लेस करने की अनुमति देता हूँ|प्लेस करने की पुष्टि करता हूँ)$/,
+  // Hindi: conversational confirmation
+  /^(हाँ|हां|जी|जी हाँ),?\s*(कृपया\s*)?(ऑर्डर कर दीजिए|ऑर्डर कर दें|ऑर्डर कर दो|ऑर्डर प्लेस कर दीजिए)$/,
 ];
 
   if (approvalPatterns.some((pattern) => pattern.test(text))) {
