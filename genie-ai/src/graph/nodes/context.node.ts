@@ -105,17 +105,28 @@ const detectApprovalIntent = (
   }
 
   const approvalPatterns = [
-    /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
-    /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
-    /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
-    /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
-    /^(everything is good|everything looks good|everything is fine|all good),?\s*(please\s+)?(place|confirm|submit)\s+(the\s+)?order$/,
-    /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
-    /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
-    /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
-    /^(हाँ|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
-    /^(हाँ|जी हाँ),?\s+(ऑर्डर पक्का करें|ऑर्डर कर दो|ऑर्डर प्लेस करें)$/,
-  ];
+  // English
+  /^(yes|yeah|yep|sure|okay|ok|confirm|confirmed|approve|approved|proceed|go ahead|do it)$/,
+  /^(confirm order|confirm the order|place order|place the order|approve order|approve the order|submit order|submit the order)$/,
+  /^(yes|yeah|yep|sure|okay|ok),?\s+(please\s+)?(place|confirm|submit|proceed with)\s+(the\s+)?order$/,
+  /^(yes|yeah|yep|sure),?\s+i\s+(approve|confirm|accept)\s+(the\s+)?order$/,
+  /^(everything is good|everything looks good|everything is fine|all good),?\s*(please\s+)?(place|confirm|submit)\s+(the\s+)?order$/,
+
+  // Hinglish
+  /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
+  /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
+  /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
+  /^(haan|han|ha),?\s*(please\s*)?(order\s*)?(place\s+kar\s+do|kar\s+do|kar\s+dena|confirm\s+kar\s+do)$/,
+
+  // Hindi: standalone confirmations
+  /^(हाँ|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
+
+  // Hindi: explicit order approval
+  /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(ऑर्डर\s*)?(प्लेस करें|करें|कर दो|कर दीजिए|कर दीजिये|कर दें|पक्का करें)$/,
+
+  // Hindi: explicit order approval without initial "हाँ"
+  /^(ऑर्डर\s*)?(प्लेस करें|कर दो|कर दीजिए|कर दीजिये|कर दें|पक्का करें)$/,
+];
 
   if (approvalPatterns.some((pattern) => pattern.test(text))) {
     return "approve";
