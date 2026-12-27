@@ -113,9 +113,6 @@ const normalizeApprovalMessage = (message: string): string => {
     .trim();
 };
 
-// --------------------------------------------------
-// APPROVAL INTENT DETECTION
-// --------------------------------------------------
 
 const detectApprovalIntent = (
   message: string,
@@ -159,6 +156,13 @@ const detectApprovalIntent = (
   // Hindi: simple standalone approval
   /^(हाँ|हां|जी|जी हाँ|जी हां|बिल्कुल|ठीक है|अवश्य)$/,
 
+// Hindi: natural conversational approval
+/^(हाँ|हां)\s+बिल्कुल$/,
+/^(जी)\s+बिल्कुल$/,
+/^(जी)\s+(हाँ|हां)$/,
+/^(ठीक है)\s+बिल्कुल$/,
+
+
   // Hindi: explicit order approval
   /^(हाँ|हां|जी|जी हाँ|जी हां|बिल्कुल|ठीक है),?\s*(मेरा\s*)?ऑर्डर\s*(प्लेस करें|प्लेस कर दें|प्लेस कर दीजिए|कन्फर्म करें|कंफर्म करें|कन्फर्म कर दें|कंफर्म कर दीजिए|करें|कर दीजिए|कर दें|कर दो)$/,
 
@@ -197,9 +201,25 @@ const detectApprovalIntent = (
   return "none";
 };
 
-// --------------------------------------------------
-// AUTHENTICATED USER PROFILE
-// --------------------------------------------------
+const testCases = [
+  "हाँ",
+  "हाँ बिल्कुल",
+  "हाँ, बिल्कुल।",
+  "जी बिल्कुल",
+  "जी हाँ",
+  "ठीक है बिल्कुल",
+];
+
+console.log("\n========== APPROVAL TESTS ==========");
+
+for (const message of testCases) {
+  console.log({
+    message,
+    result: detectApprovalIntent(message),
+  });
+}
+
+console.log("====================================\n");
 
 const getAuthenticatedUserProfile = async (
   authToken: string,
@@ -237,9 +257,6 @@ const getAuthenticatedUserProfile = async (
   return parsed.data.data.profile;
 };
 
-// --------------------------------------------------
-// CONTEXT NODE
-// --------------------------------------------------
 
 export const contextNode = async (
   state: GenieGraphState,
