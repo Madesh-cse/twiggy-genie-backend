@@ -80,6 +80,7 @@ export const getConversationLanguage = (
   return "English";
 };
 
+
 const detectApprovalIntent = (
   message: string,
 ): ApprovalIntent => {
@@ -87,12 +88,16 @@ const detectApprovalIntent = (
     .trim()
     .toLowerCase()
     .replace(/[.!?।]+$/g, "")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    // Normalize common Hindi/Hinglish spelling variations.
+    .replace(/हां/g, "हाँ")
+    .replace(/नही/g, "नहीं")
+    .replace(/आर्डर/g, "ऑर्डर");
 
   const rejectionPatterns = [
     /^(no|nope|cancel|reject|don't place|do not place|not now|stop)$/,
     /^(nahi|nahin|mat karo|cancel karo|order mat karo|nahi chahiye)$/,
-    /^(नहीं|नही|मत करो|रद्द करो|ऑर्डर मत करो)$/,
+    /^(नहीं|मत करो|रद्द करो|ऑर्डर मत करो)$/,
   ];
 
   if (rejectionPatterns.some((pattern) => pattern.test(text))) {
@@ -108,8 +113,8 @@ const detectApprovalIntent = (
     /^(haan|han|ha|kar do|kardo|confirm karo|order kar do|theek hai|thik hai)$/,
     /^(haan|han|ha),?\s+(order|place order|order place kar do)$/,
     /^(haan|han|ha),?\s+(please\s+)?(order confirm|order place|order kar do|confirm order)$/,
-    /^(हाँ|हां|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
-    /^(हाँ|हां|जी हाँ),?\s+(ऑर्डर पक्का करें|ऑर्डर कर दो|ऑर्डर प्लेस करें)$/,
+    /^(हाँ|जी हाँ|ठीक है|कर दो|ऑर्डर कर दो|पुष्टि करता हूँ|पुष्टि करें)$/,
+    /^(हाँ|जी हाँ),?\s+(ऑर्डर पक्का करें|ऑर्डर कर दो|ऑर्डर प्लेस करें)$/,
   ];
 
   if (approvalPatterns.some((pattern) => pattern.test(text))) {
@@ -118,6 +123,7 @@ const detectApprovalIntent = (
 
   return "none";
 };
+
 
 /**
  * Retrieves the authenticated user's profile from Commerce API.

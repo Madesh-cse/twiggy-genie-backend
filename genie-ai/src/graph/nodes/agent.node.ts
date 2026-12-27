@@ -165,10 +165,8 @@ for the current request.
 /**
  * Order approval context.
  */
-const buildApprovalInstructions = (
-  confirmation: GenieGraphState["pendingConfirmation"],
-  canPlaceOrder: boolean,
-): string => {
+
+const buildApprovalInstructions = (confirmation: GenieGraphState["pendingConfirmation"], canPlaceOrder: boolean,): string => {
   if (!confirmation) {
     return "No active confirmation. Preview the order before placement.";
   }
@@ -189,8 +187,9 @@ const buildApprovalInstructions = (
     return "Confirmation is expired or invalid. Request a new order preview.";
   }
 
-  return "All required approvals are recorded. Order placement is permitted when appropriate.";
+  return "All required approvals are recorded. The user has authorized this order. Call place_order now to complete the pending order. Do not claim the order is unavailable or completed without the actual tool result.";
 };
+
 
 /**
  * Main agent node.

@@ -32,15 +32,15 @@ const compactToolOutput = (output: string): string => {
   }
 };
 
-const extractPlacedOrderData = (
-  output: string,
-): PlacedOrderData | null => {
+
+const extractPlacedOrderData = ( output: string,): PlacedOrderData | null => {
   try {
     const parsed: unknown = JSON.parse(output);
-
     if (
       typeof parsed !== "object" ||
       parsed === null ||
+      !("success" in parsed) ||
+      parsed.success !== true ||
       !("data" in parsed)
     ) {
       return null;
@@ -77,6 +77,7 @@ const extractPlacedOrderData = (
     return null;
   }
 };
+
 
 const getToolOutput = (
   result: {
