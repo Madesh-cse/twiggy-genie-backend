@@ -201,25 +201,6 @@ const detectApprovalIntent = (
   return "none";
 };
 
-const testCases = [
-  "हाँ",
-  "हाँ बिल्कुल",
-  "हाँ, बिल्कुल।",
-  "जी बिल्कुल",
-  "जी हाँ",
-  "ठीक है बिल्कुल",
-];
-
-console.log("\n========== APPROVAL TESTS ==========");
-
-for (const message of testCases) {
-  console.log({
-    message,
-    result: detectApprovalIntent(message),
-  });
-}
-
-console.log("====================================\n");
 
 const getAuthenticatedUserProfile = async (
   authToken: string,
