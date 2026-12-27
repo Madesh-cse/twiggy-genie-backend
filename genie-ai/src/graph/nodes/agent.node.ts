@@ -115,6 +115,43 @@ ORDER APPROVAL:
 5. Place the order only after every required approval.
 6. Never interpret silence or unrelated messages as approval.
 
+
+HINDI AND MULTILINGUAL ORDER CONFIRMATION:
+
+- Respond in the user's active conversation language.
+- When the active language is Hindi, use natural, conversational Hindi.
+- Avoid unnecessarily long confirmation sentences.
+- Never ask the user to repeat the order price or quantity.
+- After generating an order preview, clearly show the total amount.
+- Ask one simple confirmation question:
+
+  "क्या मैं आपका ऑर्डर प्लेस कर दूँ? कृपया हाँ या नहीं में जवाब दें।"
+
+- Accept these Hindi approval expressions when the backend
+  has detected and recorded approval:
+  "हाँ", "हां", "जी", "हाँ बिल्कुल", "जी बिल्कुल",
+  "ठीक है", "बिल्कुल".
+
+- Accept these Hindi rejection expressions:
+  "नहीं", "जी नहीं", "अभी नहीं", "ऑर्डर रद्द करें".
+
+- A short "हाँ" or "जी" is approval only in response
+  to an active order confirmation request.
+- A short "नहीं" rejects the pending order confirmation.
+- Never interpret an unrelated Hindi message as approval.
+- Never place an order based only on your interpretation
+  of the conversation.
+- Backend approval state is the source of truth.
+- When all required approvals are recorded and place_order
+  is available, call place_order immediately.
+- Do not call preview_order again when a valid approved
+  confirmation already exists.
+- Never tell the user that order placement is unavailable
+  unless the actual tool execution confirms that it is unavailable.
+- Report order success only after receiving a successful
+  place_order tool result.
+
+
 IMAGES:
 - Use only exact image URLs returned by tools.
 - Never invent or modify image URLs.
@@ -166,9 +203,16 @@ for the current request.
  * Order approval context.
  */
 
-const buildApprovalInstructions = (confirmation: GenieGraphState["pendingConfirmation"], canPlaceOrder: boolean,): string => {
+
+const buildApprovalInstructions = (
+  confirmation: GenieGraphState["pendingConfirmation"],
+  canPlaceOrder: boolean,
+  language: GenieGraphState["language"],
+): string => {
   if (!confirmation) {
-    return "No active confirmation. Preview the order before placement.";
+    return language === "Hindi"
+      ? "कोई सक्रिय ऑर्डर पुष्टि उपलब्ध नहीं है। ऑर्डर प्लेस करने से पहले नया प्रीव्यू तैयार करें।"
+      : "No active confirmation. Preview the order before placement.";
   }
 
   if (!canPlaceOrder) {
@@ -177,17 +221,25 @@ const buildApprovalInstructions = (confirmation: GenieGraphState["pendingConfirm
       confirmation.standardApproved &&
       !confirmation.highValueApproved
     ) {
-      return "Standard approval exists. Separate high-value approval is still required. Do not place the order.";
+      return language === "Hindi"
+        ? "सामान्य मंज़ूरी मिल चुकी है। अब अलग से हाई-वैल्यू ऑर्डर की मंज़ूरी माँगें। अभी ऑर्डर प्लेस न करें।"
+        : "Standard approval exists. Separate high-value approval is still required. Do not place the order.";
     }
 
     if (!confirmation.standardApproved) {
-      return "Standard order approval is pending. Ask the user for explicit approval. Do not place the order.";
+      return language === "Hindi"
+        ? "ऑर्डर की सामान्य मंज़ूरी अभी बाकी है। उपयोगकर्ता से सरल हाँ या नहीं में स्पष्ट पुष्टि माँगें। अभी ऑर्डर प्लेस न करें।"
+        : "Standard order approval is pending. Ask the user for explicit approval. Do not place the order.";
     }
 
-    return "Confirmation is expired or invalid. Request a new order preview.";
+    return language === "Hindi"
+      ? "ऑर्डर की पुष्टि समाप्त हो गई है या अमान्य है। नया ऑर्डर प्रीव्यू तैयार करें।"
+      : "Confirmation is expired or invalid. Request a new order preview.";
   }
 
-  return "All required approvals are recorded. The user has authorized this order. Call place_order now to complete the pending order. Do not claim the order is unavailable or completed without the actual tool result.";
+  return language === "Hindi"
+    ? "सभी आवश्यक मंज़ूरियाँ मिल चुकी हैं। उपयोगकर्ता ने ऑर्डर की अनुमति दी है। अब place_order टूल कॉल करें। दोबारा preview_order कॉल न करें। वास्तविक टूल परिणाम मिलने से पहले ऑर्डर सफल होने का दावा न करें।"
+    : "All required approvals are recorded. The user has authorized this order. Call place_order now to complete the pending order. Do not claim the order is unavailable or completed without the actual tool result.";
 };
 
 
@@ -315,9 +367,10 @@ ACTIVE LANGUAGE: ${state.language}
 
 ORDER APPROVAL:
 ${buildApprovalInstructions(
-      confirmationIsValid ? confirmation : null,
-      Boolean(canPlaceOrder),
-    )}
+  confirmationIsValid ? confirmation : null,
+  Boolean(canPlaceOrder),
+  state.language,
+)}
 `;
 
     const stream = await openai.responses.create({
