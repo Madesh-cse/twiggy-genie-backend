@@ -126,6 +126,14 @@ const detectApprovalIntent = (
 
   // Hindi: explicit order approval without initial "हाँ"
   /^(ऑर्डर\s*)?(प्लेस करें|कर दो|कर दीजिए|कर दीजिये|कर दें|पक्का करें)$/,
+  // Hindi: confirmation with price and complete sentences
+ /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(₹\s*[\d,]+(?:\.\d{1,2})?\s*(में\s*)?)?(मेरा\s*)?ऑर्डर\s*(कन्फर्म|पक्का)\s*(करके\s*)?(प्लेस|कर)\s*(करें|कर दीजिए|कर दें|कर दो)$/,
+
+ // Hindi: confirmation without price
+ /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(मेरा\s*)?ऑर्डर\s*(कन्फर्म|पक्का)\s*(करके\s*)?(प्लेस|कर)\s*(करें|कर दीजिए|कर दें|कर दो)$/,
+
+ // Hindi: shorter explicit confirmations
+ /^(हाँ|जी हाँ|जी),?\s*(कृपया\s*)?(ऑर्डर\s*)?(प्लेस करें|कर दीजिए|कर दें|कर दो)$/,
 ];
 
   if (approvalPatterns.some((pattern) => pattern.test(text))) {
