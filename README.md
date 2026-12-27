@@ -12,7 +12,7 @@ The backend is divided into three independently maintainable services:
 
 ## Live Application
 
-**Live Demo:** [Twiggy Genie](https://twiggy-genie-frontend-ashy.vercel.app/)
+**Live Demo:** [Twiggy Genie](https://twiggy-genie-frontend-ashy.vercel.app/register)
 
 ### Production Services
 
